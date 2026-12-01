@@ -30,6 +30,16 @@ export class Medico {
     min: 0
   })
   valorConsulta: number;
+
+  @Prop({ 
+    default: true
+   })
+  ativo: boolean;
+
+  @Prop({ 
+    default: false
+   })
+  protegido: boolean;
 }
 
 export const MedicoSchema = SchemaFactory.createForClass(Medico);

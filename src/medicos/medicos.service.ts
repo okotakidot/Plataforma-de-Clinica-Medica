@@ -12,6 +12,8 @@ import { Model, Types } from 'mongoose';
 import { Medico, MedicoDocument } from './schemas/medico.schema.js';
 import { CreateMedicoDto } from './dto/create-medico.dto.js';
 import { FilterMedicoDto } from './dto/filter-medico.dto.js';
+import { UpdateMedicoDto } from './dto/update-medico.dto.js';
+import { Consulta } from '../consultas/schemas/consulta.schema.js';
 
 @Injectable()
 export class MedicosService {
@@ -22,6 +24,37 @@ export class MedicosService {
     @InjectModel(Medico.name)
     private medicoModel: Model<MedicoDocument>
   ) {}
+
+  @InjectModel(Consulta.name)
+  private consultaModel: Model<Consulta>;
+
+  async remove(id: string) {
+  const medico = await this.medicoModel.findById(id);
+
+  if (!medico) {
+    throw new NotFoundException('Médico não encontrado');
+  }
+
+  if (medico.protegido === true) {
+    throw new BadRequestException(
+      'Registro protegido do sistema não pode ser excluído',
+    );
+  }
+
+  const consultaVinculada = await this.consultaModel.findOne({
+    medicoId: id,
+  });
+
+  if (consultaVinculada) {
+    throw new BadRequestException(
+      'Médico possui histórico de atendimentos e não pode ser removido fisicamente',
+    );
+  }
+
+  await this.medicoModel.findByIdAndDelete(id);
+
+  return;
+}
 
   async create(dto: CreateMedicoDto) {
     try {
@@ -103,6 +136,32 @@ export class MedicosService {
       .limit(limitNumber)
       .exec();
   }
+
+async update(id: string, dto: UpdateMedicoDto) {
+  if (
+    dto.valorConsulta !== undefined &&
+    dto.valorConsulta < 50
+  ) {
+    this.logger.warn(
+      'Atenção: Valor de consulta abaixo do piso da clínica.',
+    );
+  }
+
+  const medico = await this.medicoModel.findByIdAndUpdate(
+    id,
+    { $set: dto },
+    {
+      new: true,
+      runValidators: true,
+    },
+  ).select('-__v').exec();
+
+  if (!medico) {
+    throw new NotFoundException('Médico não encontrado');
+  }
+
+  return medico;
+}
 
   async findOne(id: string) {
     if (!Types.ObjectId.isValid(id)) {

@@ -14,6 +14,8 @@ import { Paciente } from '../pacientes/schemas/paciente.schema.js';
 import { Medico } from '../medicos/schemas/medico.schema.js';
 import { CreateConsultaDto } from './dto/create-consulta.dto.js';
 import { FilterConsultaDto } from './dto/filter-consulta.dto.js';
+import { UpdateConsultaDto } from './dto/update-consulta.dto.js';
+import { FinalizarConsultaDto } from './dto/finalizar-consulta.dto.js';
 
 @Injectable()
 export class ConsultasService {
@@ -28,6 +30,51 @@ export class ConsultasService {
     @InjectModel(Medico.name)
     private medicoModel: Model<Medico>,
   ) {}
+
+  async update(id: string, dto: UpdateConsultaDto) {
+  try {
+    const consulta = await this.consultaModel.findByIdAndUpdate(
+      id,
+      { $set: dto },
+      {
+        new: true,
+        runValidators: true,
+      },
+    ).select('-__v').exec();
+
+    if (!consulta) {
+      throw new NotFoundException('Consulta não encontrada');
+    }
+
+    return consulta;
+  } catch (error: unknown) {
+    const err = error as { name?: string; message?: string };
+
+    if (err.name === 'ValidationError') {
+      throw new BadRequestException(err.message);
+    }
+
+    throw error;
+  }
+}
+
+  async remove(id: string) {
+  const consulta = await this.consultaModel.findById(id);
+
+  if (!consulta) {
+    throw new NotFoundException('Consulta não encontrada');
+  }
+
+  if (consulta.status !== 'Cancelada') {
+    throw new BadRequestException(
+      'Apenas consultas canceladas podem ser excluídas. Utilize a rota de cancelamento primeiro.',
+    );
+  }
+
+  await this.consultaModel.findByIdAndDelete(id);
+
+  return;
+}
 
   async create(dto: CreateConsultaDto) {
     try {
@@ -67,6 +114,49 @@ export class ConsultasService {
       throw error;
     }
   }
+
+  async finalizar(id: string, dto: FinalizarConsultaDto) {
+  const consulta = await this.consultaModel.findById(id);
+
+  if (!consulta) {
+    throw new NotFoundException('Consulta não encontrada');
+  }
+
+  if (consulta.status !== 'Agendada') {
+    throw new BadRequestException(
+      'Apenas consultas agendadas podem ser finalizadas',
+    );
+  }
+
+  const consultaAtualizada = await this.consultaModel.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        status: 'Realizada',
+        observacoesMedicas: dto.observacoesMedicas,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  ).select('-__v').exec();
+
+  await this.pacienteModel.findByIdAndUpdate(
+    consulta.pacienteId,
+    {
+      $inc: {
+        totalConsultasRealizadas: 1,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  );
+
+  return consultaAtualizada;
+}
 
   async findAll(filters: FilterConsultaDto) {
     const {

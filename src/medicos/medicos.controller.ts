@@ -5,7 +5,11 @@ import {
   Body,
   Query,
   Param,
-  Res
+  Res,
+  Patch,
+  HttpStatus,
+  HttpCode,
+  Delete
 } from '@nestjs/common';
 
 import type { Response } from 'express';
@@ -13,6 +17,7 @@ import type { Response } from 'express';
 import { MedicosService } from './medicos.service.js';
 import { CreateMedicoDto } from './dto/create-medico.dto.js';
 import { FilterMedicoDto } from './dto/filter-medico.dto.js';
+import { UpdateMedicoDto } from './dto/update-medico.dto.js';
 
 @Controller('medicos')
 export class MedicosController {
@@ -42,4 +47,18 @@ export class MedicosController {
   findOne(@Param('id') id: string) {
     return this.medicosService.findOne(id);
   }
+
+  @Patch(':id')
+update(
+  @Param('id') id: string,
+  @Body() dto: UpdateMedicoDto,
+) {
+  return this.medicosService.update(id, dto);
+}
+
+@Delete(':id')
+@HttpCode(HttpStatus.NO_CONTENT)
+remove(@Param('id') id: string) {
+  return this.medicosService.remove(id);
+}
 }

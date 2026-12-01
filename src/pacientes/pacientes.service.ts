@@ -12,6 +12,8 @@ import { Model, Types } from 'mongoose';
 import { Paciente, PacienteDocument } from './schemas/paciente.schema.js';
 import { CreatePacienteDto } from './dto/create-paciente.dto.js';
 import { FilterPacienteDto } from './dto/filter-paciente.dto.js';
+import { UpdatePacienteDto } from './dto/update-paciente.dto.js';
+import { Consulta } from '../consultas/schemas/consulta.schema.js';
 
 @Injectable()
 export class PacientesService {
@@ -21,6 +23,9 @@ export class PacientesService {
     @InjectModel(Paciente.name)
     private pacienteModel: Model<PacienteDocument>,
   ) {}
+
+  @InjectModel(Consulta.name)
+  private consultaModel: Model<Consulta>;
 
   async create(dto: CreatePacienteDto) {
     try {
@@ -48,6 +53,71 @@ export class PacientesService {
     }
   }
 
+  async remove(id: string) {
+  const paciente = await this.pacienteModel.findById(id);
+
+  if (!paciente) {
+    throw new NotFoundException('Paciente não encontrado');
+  }
+
+  const consultaAgendada = await this.consultaModel.findOne({
+    pacienteId: id,
+    status: 'Agendada',
+  });
+
+  if (consultaAgendada) {
+    throw new BadRequestException(
+      'Não é possível desativar paciente com consultas agendadas',
+    );
+  }
+
+  await this.pacienteModel.findByIdAndUpdate(
+    id,
+    { $set: { ativo: false } },
+    { new: true },
+  );
+
+  return;
+}
+
+  async reativar(id: string) {
+  const paciente = await this.pacienteModel.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        ativo: true,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  ).select('-__v').exec();
+
+  if (!paciente) {
+    throw new NotFoundException('Paciente não encontrado');
+  }
+
+  return paciente;
+  }
+
+  async update(id: string, dto: UpdatePacienteDto) {
+  const paciente = await this.pacienteModel.findByIdAndUpdate(
+    id,
+    { $set: dto },
+    {
+      new: true,
+      runValidators: true,
+    },
+  ).select('-__v').exec();
+
+  if (!paciente) {
+    throw new NotFoundException('Paciente não encontrado');
+  }
+
+  return paciente;
+  }
+
   async findAll(filters: FilterPacienteDto) {
     const {
       nome,
@@ -57,7 +127,7 @@ export class PacientesService {
       sort = 'nome',
     } = filters;
 
-    const query: any = {};
+    const query: any = { ativo: true };
 
     if (convenio) {
       query.convenio = convenio;

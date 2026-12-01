@@ -38,6 +38,17 @@ export class Consulta {
     default: 'Agendada'
   })
   status: string;
+
+  @Prop({ 
+    trim: true
+   })
+  observacoesMedicas: string;
+
+  @Prop({ 
+    type: Date,
+     default: null 
+    })
+  deletedAt: Date;
 }
 
 export const ConsultaSchema = SchemaFactory.createForClass(Consulta);
